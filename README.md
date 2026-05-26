@@ -41,36 +41,8 @@ This project automates the entire process using Jenkins and AWS.
 
 # Project Architecture
 
-```text
-                +----------------------+
-                |    App Server        |
-                |----------------------|
-                | Apache Access Logs   |
-                | monitor.sh Script    |
-                | Cron Job             |
-                +----------+-----------+
-                           |
-                           |
-                  Trigger Jenkins Job
-                           |
-                           v
-                +----------------------+
-                |   Jenkins Server     |
-                |----------------------|
-                | Jenkins Pipeline     |
-                | Upload to S3         |
-                | Verify Upload        |
-                | Clear Logs           |
-                +----------+-----------+
-                           |
-                           |
-                           v
-                +----------------------+
-                |      AWS S3          |
-                |----------------------|
-                | Log Archive Storage  |
-                +----------------------+
-```
+![](./img/Architecture%20Dig.png)
+
 
 ---
 
@@ -98,12 +70,16 @@ Purpose:
 - Runs Jenkins
 - Executes Jenkins pipeline
 
+
+  ![](./img/Screenshot%202026-05-25%20211856.png)
+
 ### 2. App Server
 Purpose:
 - Hosts Apache server
 - Generates access logs
 - Runs monitoring script
 
+  ![](./img/Screenshot%202026-05-25%20211846.png)
 ---
 
 # Step 1 - Launch Jenkins Server
@@ -172,6 +148,7 @@ sudo systemctl enable jenkins
 ```bash
 sudo systemctl status jenkins
 ```
+![](./img/Screenshot%202026-05-25%20211828.png)
 
 ---
 
@@ -238,7 +215,7 @@ Start Apache:
 sudo systemctl start apache2
 sudo systemctl enable apache2
 ```
-
+![](./img/Screenshot%202026-05-25%20213307.png)
 ---
 
 # Step 7 - Verify Apache Access Logs
@@ -248,6 +225,7 @@ Check log file:
 ```bash
 ls -lh /var/log/apache2/access.log
 ```
+![](./img/Screenshot%202026-05-25%20213416.png)
 
 ---
 
@@ -262,6 +240,7 @@ Verify:
 ```bash
 aws --version
 ```
+![](./img/Screenshot%202026-05-25%20221531.png)
 
 ---
 
@@ -288,6 +267,7 @@ Create bucket:
 ```text
 aftab-log-archive-2026
 ```
+![](./img/Screenshot%202026-05-25%20212652.png)
 
 ---
 
@@ -342,6 +322,8 @@ ssh ubuntu@<APP_SERVER_PUBLIC_IP>
 ```
 
 SSH should work without password.
+
+![](./img/Screenshot%202026-05-25%20221127.png)
 
 ---
 
@@ -502,6 +484,7 @@ pipeline {
     }
 }
 ```
+![](./img/Screenshot%202026-05-25%20214039.png)
 
 ---
 
@@ -562,6 +545,8 @@ else
 fi
 ```
 
+![](./img/Screenshot%202026-05-25%20222042.png)
+
 ---
 
 # Step 18 - Make Script Executable
@@ -569,6 +554,7 @@ fi
 ```bash
 chmod +x monitor.sh
 ```
+![](./img/Screenshot%202026-05-25%20222145.png)
 
 ---
 
@@ -588,13 +574,18 @@ Add:
 
 This runs script every 5 minutes.
 
+
+![](./img/Screenshot%202026-05-25%20222249.png)
+
 ---
 
 # Step 20 - Create Test Log File
 
 ```bash
-sudo fallocate -l 50M /var/log/apache2/access.log
+sudo fallocate -l 1.1G /var/log/apache2/access.log
 ```
+
+![](./img/Screenshot%202026-05-25%20222334.png)
 
 ---
 
@@ -612,6 +603,10 @@ Check:
 - Jenkins build triggered
 - Pipeline stages successful
 
+![](./img/Screenshot%202026-05-26%20084019.png)
+
+![](./img/Screenshot%202026-05-26%20084045.png)
+
 ---
 
 # Step 23 - Verify S3 Upload
@@ -626,6 +621,10 @@ Example:
 access_20260526_102030.log
 ```
 
+![](./img/Screenshot%202026-05-26%20084124.png)
+
+![](./img/Screenshot%202026-05-26%20084148.png)
+
 ---
 
 # Step 24 - Verify Log File Cleared
@@ -637,6 +636,8 @@ ls -lh /var/log/apache2/access.log
 Expected:
 - 0 bytes
 
+![](./img/Screenshot%202026-05-26%20084327.png)
+
 ---
 
 # Step 25 - Verify Monitoring Logs
@@ -645,6 +646,9 @@ Expected:
 cat /home/ubuntu/monitoring/monitor.log
 ```
 
+![](./img/Screenshot%202026-05-26%20084405.png)
+
+![](./img/Screenshot%202026-05-26%20084455.png)
 ---
 
 # Final Workflow
@@ -685,34 +689,26 @@ Cron automates process
 
 ---
 
-# Key Learnings
-
-- Jenkins Pipeline
-- Linux Shell Scripting
-- AWS S3 Integration
-- Cron Job Automation
-- SSH Authentication
-- DevOps Automation
-- Log Management
-- AWS EC2 Administration
-
----
-
-# Future Improvements
-
-- Email notifications
-- Dynamic thresholds
-- Docker containerization
-- Kubernetes integration
-- Slack notifications
-- Terraform automation
-- CloudWatch monitoring
-
----
-
 # Conclusion
 
 This project successfully automates log monitoring and archival using Jenkins and AWS S3.
 
 The system reduces manual effort, prevents disk space issues, and demonstrates real-world DevOps automation practices.
-```
+
+
+
+
+# this image showing aws cli installon jenkins server
+![](./img/Screenshot%202026-05-25%20212557.png)
+
+# this image showing checking aws s3 ls on jenkins server
+![](./img/Screenshot%202026-05-25%20213037.png)
+
+# this image showing creating API token on jenkins
+![](./img/Screenshot%202026-05-25%20213705.png)
+
+# this image showing aws cli install on app server
+![](./img/Screenshot%202026-05-26%20084640.png)
+
+# this image showing created IAM user 
+![](./img/Screenshot%202026-05-25%20212915.png)
