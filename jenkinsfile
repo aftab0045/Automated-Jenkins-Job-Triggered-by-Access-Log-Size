@@ -1,0 +1,115 @@
+pipeline {
+    agent any
+
+    environment {
+        APP_SERVER = "ubuntu@APP_SERVER_PUBLIC_IP"
+        S3_BUCKET = "aftab-log-archive-2026"
+        AWS_REGION = "ap-south-1"
+        LOG_FILE = "/var/log/apache2/access.log"
+    }
+
+    stages {
+
+        stage('Validate Log File') {
+            steps {
+
+                sh '''
+                ssh -o StrictHostKeyChecking=no $APP_SERVER "
+
+                if [ ! -f $LOG_FILE ]; then
+                    echo 'Log file does not exist'
+                    exit 1
+                fi
+
+                ls -lh $LOG_FILE
+
+                "
+                '''
+            }
+        }
+
+        stage('Generate Timestamp') {
+            steps {
+
+                script {
+
+                    env.TIMESTAMP = sh(
+                        script: "date +%Y%m%d_%H%M%S",
+                        returnStdout: true
+                    ).trim()
+
+                    env.S3_FILE = "access_${TIMESTAMP}.log"
+                }
+            }
+        }
+
+        stage('Upload Log To S3') {
+            steps {
+
+                sh '''
+                ssh -o StrictHostKeyChecking=no $APP_SERVER "
+
+                aws s3 cp $LOG_FILE \
+                s3://$S3_BUCKET/$S3_FILE \
+                --region $AWS_REGION
+
+                "
+                '''
+            }
+        }
+
+        stage('Verify Upload') {
+            steps {
+
+                sh '''
+                ssh -o StrictHostKeyChecking=no $APP_SERVER "
+
+                aws s3 ls s3://$S3_BUCKET/$S3_FILE
+
+                "
+                '''
+            }
+        }
+
+        stage('Backup Log') {
+            steps {
+
+                sh '''
+                ssh -o StrictHostKeyChecking=no $APP_SERVER "
+
+                sudo cp $LOG_FILE /tmp/$S3_FILE
+
+                "
+                '''
+            }
+        }
+
+        stage('Clear Original Log') {
+            steps {
+
+                sh '''
+                ssh -o StrictHostKeyChecking=no $APP_SERVER "
+
+                sudo truncate -s 0 $LOG_FILE
+
+                "
+                '''
+            }
+        }
+    }
+
+    post {
+
+        success {
+            echo 'Pipeline completed successfully'
+        }
+
+        failure {
+            echo 'Pipeline failed'
+        }
+
+        always {
+            cleanWs()
+        }
+    }
+}
