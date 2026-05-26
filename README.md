@@ -43,7 +43,6 @@ This project automates the entire process using Jenkins and AWS.
 
 ![](./img/Architecture%20Dig.png)
 
-
 ---
 
 # Technologies Used
@@ -56,8 +55,10 @@ This project automates the entire process using Jenkins and AWS.
 | Jenkins | CI/CD automation |
 | AWS EC2 | Cloud servers |
 | AWS S3 | Cloud storage |
-| Cron Job | Scheduling |
-| AWS CLI | Upload logs to S3 |
+| AWS CLI | AWS service interaction |
+| IAM | Secure AWS access |
+| Cron Jobs | Scheduling |
+| SSH | Secure communication |
 
 ---
 
@@ -66,20 +67,25 @@ This project automates the entire process using Jenkins and AWS.
 ## EC2 Instances Used
 
 ### 1. Jenkins Server
+
 Purpose:
 - Runs Jenkins
 - Executes Jenkins pipeline
+- Automates log archival workflow
 
+![](./img/Screenshot%202026-05-25%20211856.png)
 
-  ![](./img/Screenshot%202026-05-25%20211856.png)
+---
 
 ### 2. App Server
+
 Purpose:
 - Hosts Apache server
 - Generates access logs
 - Runs monitoring script
 
-  ![](./img/Screenshot%202026-05-25%20211846.png)
+![](./img/Screenshot%202026-05-25%20211846.png)
+
 ---
 
 # Step 1 - Launch Jenkins Server
@@ -148,7 +154,26 @@ sudo systemctl enable jenkins
 ```bash
 sudo systemctl status jenkins
 ```
+
 ![](./img/Screenshot%202026-05-25%20211828.png)
+
+---
+
+## Install AWS CLI on Jenkins Server
+
+AWS CLI was installed on the Jenkins Server to verify AWS connectivity and support AWS administrative operations.
+
+```bash
+sudo apt install awscli -y
+```
+
+## Verify AWS CLI
+
+```bash
+aws --version
+```
+
+![](./img/Screenshot%202026-05-25%20212557.png)
 
 ---
 
@@ -215,7 +240,9 @@ Start Apache:
 sudo systemctl start apache2
 sudo systemctl enable apache2
 ```
+
 ![](./img/Screenshot%202026-05-25%20213307.png)
+
 ---
 
 # Step 7 - Verify Apache Access Logs
@@ -225,6 +252,7 @@ Check log file:
 ```bash
 ls -lh /var/log/apache2/access.log
 ```
+
 ![](./img/Screenshot%202026-05-25%20213416.png)
 
 ---
@@ -240,7 +268,14 @@ Verify:
 ```bash
 aws --version
 ```
+
 ![](./img/Screenshot%202026-05-25%20221531.png)
+
+This confirms that AWS CLI is successfully installed on the App Server and ready for AWS S3 operations.
+
+Additional verification screenshot:
+
+![](./img/Screenshot%202026-05-26%20084640.png)
 
 ---
 
@@ -256,6 +291,17 @@ Provide:
 - Region
 - Output format
 
+The AWS credentials used here belong to an IAM User with S3 access permissions.
+
+This IAM User enables secure communication between:
+- App Server
+- Jenkins Pipeline
+- AWS S3
+
+IAM User creation screenshot:
+
+![](./img/Screenshot%202026-05-25%20212915.png)
+
 ---
 
 # Step 10 - Create S3 Bucket
@@ -267,7 +313,25 @@ Create bucket:
 ```text
 aftab-log-archive-2026
 ```
+
 ![](./img/Screenshot%202026-05-25%20212652.png)
+
+---
+
+## Verify S3 Access from Jenkins Server
+
+After configuring AWS CLI, S3 access was verified from the Jenkins Server.
+
+```bash
+aws s3 ls
+```
+
+This confirms:
+- AWS CLI configuration is successful
+- IAM permissions are working correctly
+- Jenkins Server can communicate with AWS S3
+
+![](./img/Screenshot%202026-05-25%20213037.png)
 
 ---
 
@@ -360,6 +424,23 @@ sudo chmod 600 /var/lib/jenkins/.ssh/id_ed25519
 - New Item
 - Pipeline
 - Name: `log-upload-job`
+
+---
+
+## Create Jenkins API Token
+
+An API Token was generated for secure remote triggering of Jenkins jobs from the monitoring script.
+
+Steps:
+- Open Jenkins Dashboard
+- Click User Profile
+- Security
+- API Token
+- Generate New Token
+
+This token is later used inside the `monitor.sh` script.
+
+![](./img/Screenshot%202026-05-25%20213705.png)
 
 ---
 
@@ -484,6 +565,7 @@ pipeline {
     }
 }
 ```
+
 ![](./img/Screenshot%202026-05-25%20214039.png)
 
 ---
@@ -554,6 +636,7 @@ fi
 ```bash
 chmod +x monitor.sh
 ```
+
 ![](./img/Screenshot%202026-05-25%20222145.png)
 
 ---
@@ -574,7 +657,6 @@ Add:
 
 This runs script every 5 minutes.
 
-
 ![](./img/Screenshot%202026-05-25%20222249.png)
 
 ---
@@ -584,6 +666,8 @@ This runs script every 5 minutes.
 ```bash
 sudo fallocate -l 1.1G /var/log/apache2/access.log
 ```
+
+This command creates a large dummy log file to simulate real-world production log growth.
 
 ![](./img/Screenshot%202026-05-25%20222334.png)
 
@@ -595,6 +679,8 @@ sudo fallocate -l 1.1G /var/log/apache2/access.log
 ./monitor.sh
 ```
 
+The monitoring script checks log size and triggers the Jenkins pipeline automatically when threshold exceeds.
+
 ---
 
 # Step 22 - Verify Jenkins Build
@@ -602,6 +688,8 @@ sudo fallocate -l 1.1G /var/log/apache2/access.log
 Check:
 - Jenkins build triggered
 - Pipeline stages successful
+- Log uploaded to S3
+- Log cleared successfully
 
 ![](./img/Screenshot%202026-05-26%20084019.png)
 
@@ -636,6 +724,8 @@ ls -lh /var/log/apache2/access.log
 Expected:
 - 0 bytes
 
+This confirms successful cleanup after S3 upload.
+
 ![](./img/Screenshot%202026-05-26%20084327.png)
 
 ---
@@ -646,9 +736,12 @@ Expected:
 cat /home/ubuntu/monitoring/monitor.log
 ```
 
+This log file stores monitoring activity and Jenkins trigger history.
+
 ![](./img/Screenshot%202026-05-26%20084405.png)
 
 ![](./img/Screenshot%202026-05-26%20084455.png)
+
 ---
 
 # Final Workflow
@@ -678,14 +771,16 @@ Cron automates process
 # Project Features
 
 - Automated log monitoring
-- Jenkins automation
+- Jenkins pipeline automation
 - AWS S3 integration
-- Shell scripting
+- IAM-based AWS authentication
+- Shell scripting automation
 - Cron scheduling
+- SSH-based remote execution
 - Backup creation
 - Error handling
-- Log cleanup
-- Cloud-based storage
+- Automatic log cleanup
+- Cloud-based archival system
 
 ---
 
@@ -695,20 +790,14 @@ This project successfully automates log monitoring and archival using Jenkins an
 
 The system reduces manual effort, prevents disk space issues, and demonstrates real-world DevOps automation practices.
 
-
-
-
-# this image showing aws cli installon jenkins server
-![](./img/Screenshot%202026-05-25%20212557.png)
-
-# this image showing checking aws s3 ls on jenkins server
-![](./img/Screenshot%202026-05-25%20213037.png)
-
-# this image showing creating API token on jenkins
-![](./img/Screenshot%202026-05-25%20213705.png)
-
-# this image showing aws cli install on app server
-![](./img/Screenshot%202026-05-26%20084640.png)
-
-# this image showing created IAM user 
-![](./img/Screenshot%202026-05-25%20212915.png)
+Key DevOps concepts implemented:
+- CI/CD Automation
+- Infrastructure Monitoring
+- Cloud Storage Integration
+- Linux Administration
+- Jenkins Pipelines
+- AWS IAM Security
+- SSH Automation
+- Cron Job Scheduling
+- Shell Scripting
+- Log Lifecycle Management
